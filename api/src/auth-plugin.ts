@@ -1,6 +1,6 @@
 import { Elysia } from "elysia";
 import { verifySession, type SessionClaims } from "./tokens.ts";
-import { prisma } from "./db.ts";
+import { userIsAdmin } from "./staff-admin.ts";
 
 /// Resolves the caller from a Bearer session token (game client) or the httpOnly cookie
 /// (web app). Shared by `authed` and `adminOnly` — the latter must NOT get it via
@@ -43,15 +43,15 @@ export const authed = new Elysia({ name: "authed" }).derive(
   async (ctx): Promise<{ session: SessionClaims }> => ({ session: await resolveSession(ctx) }),
 );
 
-/// Like `authed`, but additionally requires the caller to be an admin (users.is_admin). Used to
-/// guard the admin panel routes (managing default avatars and the default Home world). Derives
-/// `session` as well as `admin` so consumers can read either.
+/// Like `authed`, but additionally requires the caller to be an admin: someone in the serika.moe
+/// staff directory (see staff-admin.ts; users.is_admin mirrors it). Used to guard the admin panel
+/// routes (managing default avatars and the default Home world). Derives `session` as well as
+/// `admin` so consumers can read either.
 export const adminOnly = new Elysia({ name: "adminOnly" }).derive(
   { as: "scoped" },
   async (ctx): Promise<{ session: SessionClaims; admin: SessionClaims }> => {
     const session = await resolveSession(ctx);
-    const user = await prisma.user.findUnique({ where: { id: session.sub }, select: { isAdmin: true } });
-    if (!user?.isAdmin) {
+    if (!(await userIsAdmin(session.sub))) {
       ctx.set.status = 403;
       throw new Error("admin only");
     }

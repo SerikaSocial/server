@@ -1,4 +1,5 @@
 import { prisma } from "./db.ts";
+import { resolveAdmin } from "./staff-admin.ts";
 
 /// Trust ladder, mirrored from the `User.trustLevel` column (see prisma/schema.prisma).
 ///
@@ -70,10 +71,10 @@ export class TrustError extends Error {
 export async function effectiveRank(userId: string): Promise<number> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { trustLevel: true, isAdmin: true },
+    select: { id: true, accountsId: true, trustLevel: true, isAdmin: true },
   });
   if (!user) return 0;
-  return user.isAdmin ? MAX_TRUST : user.trustLevel;
+  return (await resolveAdmin(user)) ? MAX_TRUST : user.trustLevel;
 }
 
 /// Assert the caller has at least `min` trust. Throws `TrustError` (mapped to 403 by callers).

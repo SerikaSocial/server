@@ -16,6 +16,7 @@
 import { Elysia, t } from "elysia";
 import { authed } from "../auth-plugin.ts";
 import { prisma, redis } from "../db.ts";
+import { userIsAdmin } from "../staff-admin.ts";
 import {
   assignRoles,
   minimumPlayers, validGameMode, validFinish, evaluateRope,
@@ -133,8 +134,7 @@ export const gameRoutes = new Elysia({ prefix: "/v1/games" })
       const instance = await prisma.instance.findUnique({ where: { id: params.id } });
       if (!instance || instance.closedAt) { set.status = 404; return { error: "instance_not_found" }; }
       if (instance.ownerId !== session.sub) {
-        const me = await prisma.user.findUnique({ where: { id: session.sub }, select: { isAdmin: true } });
-        if (!me?.isAdmin) { set.status = 403; return { error: "not_host" }; }
+        if (!(await userIsAdmin(session.sub))) { set.status = 403; return { error: "not_host" }; }
       }
 
       const existing = await getMeta(params.id);

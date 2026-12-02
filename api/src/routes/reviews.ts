@@ -1,6 +1,7 @@
 import { Elysia, t } from "elysia";
 import { authed } from "../auth-plugin.ts";
 import { prisma } from "../db.ts";
+import { userIsAdmin } from "../staff-admin.ts";
 
 const authorSelect = { id: true, username: true, displayName: true, avatarUrl: true } as const;
 
@@ -113,8 +114,7 @@ export const reviewRoutes = new Elysia()
         return { error: "review_not_found" };
       }
       if (review.userId !== session.sub) {
-        const caller = await prisma.user.findUnique({ where: { id: session.sub }, select: { isAdmin: true } });
-        if (!caller?.isAdmin) {
+        if (!(await userIsAdmin(session.sub))) {
           set.status = 403;
           return { error: "forbidden" };
         }

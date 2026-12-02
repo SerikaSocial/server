@@ -5,13 +5,13 @@ import { signTicket } from "../tokens.ts";
 import { place } from "../allocator.ts";
 import { canAccessInstance, worldJoinGate, InstanceAccess } from "../instance-access.ts";
 import { recordWorldVisit } from "./hub.ts";
+import { userIsAdmin } from "../staff-admin.ts";
 
 /// Check maintenance mode — returns true if the flag is set in Redis. Admins bypass it.
 export async function isMaintenance(userId: string): Promise<boolean> {
   const flag = await redis.get(keys.maintenance);
   if (flag !== "1") return false;
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { isAdmin: true } });
-  return !user?.isAdmin;
+  return !(await userIsAdmin(userId));
 }
 
 /// Close instances whose Redis roster is empty and have been idle for a grace period.
@@ -245,8 +245,7 @@ export const instanceRoutes = new Elysia({ prefix: "/v1/instances" })
         set.status = 404;
         return { error: "instance_not_found" };
       }
-      const user = await prisma.user.findUnique({ where: { id: session.sub }, select: { isAdmin: true } });
-      if (instance.ownerId !== session.sub && !user?.isAdmin) {
+      if (instance.ownerId !== session.sub && !(await userIsAdmin(session.sub))) {
         set.status = 403;
         return { error: "not_authorized" };
       }

@@ -4,6 +4,7 @@ import { upsertUser } from "../users.ts";
 import { signSession } from "../tokens.ts";
 import { authed } from "../auth-plugin.ts";
 import { prisma } from "../db.ts";
+import { resolveAdmin } from "../staff-admin.ts";
 
 export const sessionRoutes = new Elysia({ prefix: "/v1/session" })
   // Convenience for the client: hands back the authorize URL to open in a browser. The
@@ -124,7 +125,7 @@ export const sessionRoutes = new Elysia({ prefix: "/v1/session" })
       displayName: user.displayName,
       avatarUrl: user.avatarUrl,
       isPremium: user.isPremium,
-      isAdmin: user.isAdmin,
+      isAdmin: await resolveAdmin(user),
       trustLevel: user.trustLevel,
       currentAvatarId: user.currentAvatarId,
     };

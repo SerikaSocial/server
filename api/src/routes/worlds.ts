@@ -9,6 +9,7 @@ import { requireTrust, TrustError, TRUST_TO_UPLOAD, trustLabel, Cap, effectiveRa
 import { validateBundle, routeSubmission, ReviewStatus, REVIEW_LABELS, PUBLISHED_STATES } from "../review.ts";
 import { audit } from "../audit.ts";
 import { defaultHomeEntry, defaultHomeInclude } from "../default-home.ts";
+import { userIsAdmin } from "../staff-admin.ts";
 
 // A world upload is capped well above the largest bundle we ship (~70 MB).
 const MAX_WORLD_BYTES = 400 * 1024 * 1024;
@@ -177,14 +178,14 @@ export const worldUploadRoutes = new Elysia({ prefix: "/v1/worlds" })
       }
 
       // Automated validation + routing.
-      const [rank, caller] = await Promise.all([
+      const [rank, callerIsAdmin] = await Promise.all([
         effectiveRank(session.sub),
-        prisma.user.findUnique({ where: { id: session.sub }, select: { isAdmin: true } }),
+        userIsAdmin(session.sub),
       ]);
       const report = validateBundle(bundle, rank);
 
       // Scripted content requires the scripted-submit rank to even enter the pipeline.
-      if (report.hasScript && !caller?.isAdmin && rank < Cap.SubmitScriptedWorld) {
+      if (report.hasScript && !callerIsAdmin && rank < Cap.SubmitScriptedWorld) {
         set.status = 403;
         return {
           error: "insufficient_trust", required: Cap.SubmitScriptedWorld, have: rank,
@@ -192,7 +193,7 @@ export const worldUploadRoutes = new Elysia({ prefix: "/v1/worlds" })
         };
       }
 
-      const decision = routeSubmission(rank, report, !!caller?.isAdmin);
+      const decision = routeSubmission(rank, report, callerIsAdmin);
       const published = PUBLISHED_STATES.has(decision.reviewStatus);
 
       const hash = createHash("sha256").update(bundle).digest("hex");

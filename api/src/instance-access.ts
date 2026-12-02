@@ -1,5 +1,6 @@
 import { prisma, redis, keys } from "./db.ts";
 import { PUBLISHED_STATES } from "./review.ts";
+import { userIsAdmin } from "./staff-admin.ts";
 
 export const InstanceAccess = { Public: 0, Friends: 1, FriendsOfFriends: 2, Invite: 3, Private: 4 } as const;
 type Instance = { id: string; ownerId: string | null; access: number; closedAt: Date | null; eventId?: string | null };
@@ -61,8 +62,7 @@ export async function worldJoinGate(world: {
   // Author/admin previews must be deliberately private, never public matchmaking.
   if (privatePreview && world.authorId === userId) return null;
   if (privatePreview) {
-    const user = await prisma.user.findUnique({ where: { id: userId }, select: { isAdmin: true } });
-    if (user?.isAdmin) return null;
+    if (await userIsAdmin(userId)) return null;
   }
   if (world.eventOnly && !eventAdmission) return "event_join_required";
   if (world.releaseStatus < 1 || !world.publishedVersionId) return "not_published";
